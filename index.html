@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="id">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventaris Sekolah</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+    html {
+      height: 100%;
+    }
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 16px 24px;
+      border-radius: 8px;
+      color: white;
+      font-weight: 500;
+      z-index: 1000;
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .modal-content {
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      max-width: 90%;
+      width: 400px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body>
+  <div id="app" class="min-h-full"></div>
+  <script>
+    const defaultConfig = {
+      background_color: "#f0f9ff",
+      surface_color: "#ffffff",
+      text_color: "#1e293b",
+      primary_action_color: "#3b82f6",
+      secondary_action_color: "#64748b",
+      font_family: "Inter",
+      font_size: 16,
+      judul_aplikasi: "Inventaris Sekolah",
+      nama_sekolah: "SMA Negeri 1"
+    };
+
+    let allInventoryData = [];
+    let currentRecordCount = 0;
+
+    const dataHandler = {
+      onDataChanged(data) {
+        allInventoryData = data;
+        currentRecordCount = data.length;
+        renderInventoryList();
+      }
+    };
+
+    async function initializeApp() {
+      const initResult = await window.dataSdk.init(dataHandler);
+      if (!initResult.isOk) {
+        showToast("Gagal menginisialisasi aplikasi", "error");
+        return;
+      }
+
+      await window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const customFont = config.font_family || defaultConfig.font_family;
+          const baseSize = config.font_size || defaultConfig.font_size;
+          const baseFontStack = 'system-ui, -apple-system, sans-serif';
+
+          document.body.style.backgroundColor = config.background_color || defaultConfig.background_color;
+          
+          const appContainer = document.getElementById('app');
+          appContainer.style.fontFamily = `${customFont}, ${baseFontStack}`;
+          
+          const header = document.getElementById('header');
+          if (header) {
+            header.style.backgroundColor = config.primary_action_color || defaultConfig.primary_action_color;
+          }
+
+          const title = document.getElementById('app-title');
+          if (title) {
+            title.textContent = config.judul_aplikasi || defaultConfig.judul_aplikasi;
+            title.style.fontSize = `${baseSize * 1.75}px`;
+            title.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            title.style.color = '#ffffff';
+          }
+
+          const schoolName = document.getElementById('school-name');
+          if (schoolName) {
+            schoolName.textContent = config.nama_sekolah || defaultConfig.nama_sekolah;
+            schoolName.style.fontSize = `${baseSize * 0.9}px`;
+            schoolName.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            schoolName.style.color = '#e0f2fe';
+          }
+
+          const cards = document.querySelectorAll('.inventory-card');
+          cards.forEach(card => {
+            card.style.backgroundColor = config.surface_color || defaultConfig.surface_color;
+            card.style.color = config.text_color || defaultConfig.text_color;
+          });
+
+          const labels = document.querySelectorAll('.form-label');
+          labels.forEach(label => {
+            label.style.fontSize = `${baseSize * 0.875}px`;
+            label.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            label.style.color = config.text_color || defaultConfig.text_color;
+          });
+
+          const inputs = document.querySelectorAll('.form-input');
+          inputs.forEach(input => {
+            input.style.fontSize = `${baseSize}px`;
+            input.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            input.style.backgroundColor = config.surface_color || defaultConfig.surface_color;
+            input.style.color = config.text_color || defaultConfig.text_color;
+            input.style.borderColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+          });
+
+          const primaryButtons = document.querySelectorAll('.btn-primary');
+          primaryButtons.forEach(btn => {
+            btn.style.backgroundColor = config.primary_action_color || defaultConfig.primary_action_color;
+            btn.style.fontSize = `${baseSize}px`;
+            btn.style.fontFamily = `${customFont}, ${baseFontStack}`;
+          });
+
+          const secondaryButtons = document.querySelectorAll('.btn-secondary');
+          secondaryButtons.forEach(btn => {
+            btn.style.color = config.secondary_action_color || defaultConfig.secondary_action_color;
+            btn.style.fontSize = `${baseSize * 0.875}px`;
+            btn.style.fontFamily = `${customFont}, ${baseFontStack}`;
+          });
+
+          const itemNames = document.querySelectorAll('.item-name');
+          itemNames.forEach(name => {
+            name.style.fontSize = `${baseSize * 1.125}px`;
+            name.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            name.style.color = config.text_color || defaultConfig.text_color;
+          });
+
+          const itemDetails = document.querySelectorAll('.item-detail');
+          itemDetails.forEach(detail => {
+            detail.style.fontSize = `${baseSize * 0.875}px`;
+            detail.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            detail.style.color = config.text_color || defaultConfig.text_color;
+          });
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.surface_color || defaultConfig.surface_color,
+              set: (value) => {
+                config.surface_color = value;
+                window.elementSdk.setConfig({ surface_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.primary_action_color || defaultConfig.primary_action_color,
+              set: (value) => {
+                config.primary_action_color = value;
+                window.elementSdk.setConfig({ primary_action_color: value });
+              }
+            },
+            {
+              get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+              set: (value) => {
+                config.secondary_action_color = value;
+                window.elementSdk.setConfig({ secondary_action_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["judul_aplikasi", config.judul_aplikasi || defaultConfig.judul_aplikasi],
+          ["nama_sekolah", config.nama_sekolah || defaultConfig.nama_sekolah]
+        ])
+      });
+
+      renderApp();
+    }
+
+    function renderApp() {
+      const config = window.elementSdk?.config || defaultConfig;
+      const app = document.getElementById('app');
+      
+      app.innerHTML = `
+        <div class="min-h-full" style="background-color: ${config.background_color};">
+          <header id="header" class="shadow-md" style="background-color: ${config.primary_action_color};">
+            <div class="max-w-7xl mx-auto px-4 py-6">
+              <h1 id="app-title" class="font-bold text-white" style="font-size: ${config.font_size * 1.75}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">${config.judul_aplikasi}</h1>
+              <p id="school-name" class="mt-1" style="font-size: ${config.font_size * 0.9}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: #e0f2fe;">${config.nama_sekolah}</p>
+            </div>
+          </header>
+
+          <main class="max-w-7xl mx-auto px-4 py-8">
+            <div class="inventory-card rounded-lg shadow-lg p-6 mb-6" style="background-color: ${config.surface_color}; color: ${config.text_color};">
+              <h2 class="font-semibold mb-4" style="font-size: ${config.font_size * 1.25}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">Tambah Peralatan Baru</h2>
+              
+              <form id="inventory-form" class="space-y-4">
+                <div>
+                  <label for="nama_peralatan" class="form-label block font-medium mb-2" style="font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">Nama Peralatan</label>
+                  <input type="text" id="nama_peralatan" required class="form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2" style="font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; background-color: ${config.surface_color}; color: ${config.text_color}; border-color: ${config.secondary_action_color}; focus:ring-color: ${config.primary_action_color};" placeholder="Contoh: Meja Guru">
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label for="jumlah" class="form-label block font-medium mb-2" style="font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">Jumlah</label>
+                    <input type="number" id="jumlah" required min="1" class="form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2" style="font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; background-color: ${config.surface_color}; color: ${config.text_color}; border-color: ${config.secondary_action_color};" placeholder="0">
+                  </div>
+
+                  <div>
+                    <label for="kondisi" class="form-label block font-medium mb-2" style="font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">Kondisi</label>
+                    <select id="kondisi" required class="form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2" style="font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; background-color: ${config.surface_color}; color: ${config.text_color}; border-color: ${config.secondary_action_color};">
+                      <option value="">Pilih Kondisi</option>
+                      <option value="Baik">Baik</option>
+                      <option value="Rusak Ringan">Rusak Ringan</option>
+                      <option value="Rusak Berat">Rusak Berat</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="lokasi" class="form-label block font-medium mb-2" style="font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">Lokasi</label>
+                  <input type="text" id="lokasi" required class="form-input w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2" style="font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; background-color: ${config.surface_color}; color: ${config.text_color}; border-color: ${config.secondary_action_color};" placeholder="Contoh: Ruang Kelas 10A">
+                </div>
+
+                <button type="submit" id="submit-btn" class="btn-primary w-full text-white font-semibold py-3 rounded-lg transition-all hover:opacity-90" style="background-color: ${config.primary_action_color}; font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">
+                  Tambah Peralatan
+                </button>
+              </form>
+            </div>
+
+            <div class="inventory-card rounded-lg shadow-lg p-6" style="background-color: ${config.surface_color}; color: ${config.text_color};">
+              <h2 class="font-semibold mb-4" style="font-size: ${config.font_size * 1.25}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">Daftar Inventaris</h2>
+              <div id="inventory-list" class="space-y-3"></div>
+            </div>
+          </main>
+        </div>
+      `;
+
+      document.getElementById('inventory-form').addEventListener('submit', handleSubmit);
+      renderInventoryList();
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+
+      if (currentRecordCount >= 999) {
+        showToast("Batas maksimum 999 item tercapai. Hapus beberapa item terlebih dahulu.", "error");
+        return;
+      }
+
+      const submitBtn = document.getElementById('submit-btn');
+      const originalText = submitBtn.textContent;
+      submitBtn.textContent = 'Menyimpan...';
+      submitBtn.disabled = true;
+
+      const formData = {
+        id: Date.now().toString(),
+        nama_peralatan: document.getElementById('nama_peralatan').value,
+        jumlah: parseInt(document.getElementById('jumlah').value),
+        kondisi: document.getElementById('kondisi').value,
+        lokasi: document.getElementById('lokasi').value,
+        tanggal_input: new Date().toISOString()
+      };
+
+      const result = await window.dataSdk.create(formData);
+
+      if (result.isOk) {
+        showToast("Peralatan berhasil ditambahkan!", "success");
+        document.getElementById('inventory-form').reset();
+      } else {
+        showToast("Gagal menambahkan peralatan. Silakan coba lagi.", "error");
+      }
+
+      submitBtn.textContent = originalText;
+      submitBtn.disabled = false;
+    }
+
+    function renderInventoryList() {
+      const config = window.elementSdk?.config || defaultConfig;
+      const listContainer = document.getElementById('inventory-list');
+      
+      if (!listContainer) return;
+
+      if (allInventoryData.length === 0) {
+        listContainer.innerHTML = `
+          <div class="text-center py-8" style="color: ${config.secondary_action_color}; font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">
+            <p>Belum ada data inventaris. Tambahkan peralatan pertama Anda!</p>
+          </div>
+        `;
+        return;
+      }
+
+      const existingItems = new Map(
+        [...listContainer.children].map(el => [el.dataset.itemId, el])
+      );
+
+      allInventoryData.forEach(item => {
+        if (existingItems.has(item.id)) {
+          updateInventoryItem(existingItems.get(item.id), item, config);
+          existingItems.delete(item.id);
+        } else {
+          listContainer.appendChild(createInventoryItem(item, config));
+        }
+      });
+
+      existingItems.forEach(el => el.remove());
+    }
+
+    function createInventoryItem(item, config) {
+      const div = document.createElement('div');
+      div.dataset.itemId = item.id;
+      div.className = 'inventory-card border rounded-lg p-4 hover:shadow-md transition-shadow';
+      div.style.backgroundColor = config.surface_color;
+      div.style.borderColor = config.secondary_action_color;
+      
+      updateInventoryItem(div, item, config);
+      return div;
+    }
+
+    function updateInventoryItem(element, item, config) {
+      const kondisiColor = item.kondisi === 'Baik' ? '#10b981' : item.kondisi === 'Rusak Ringan' ? '#f59e0b' : '#ef4444';
+      
+      element.innerHTML = `
+        <div class="flex justify-between items-start">
+          <div class="flex-1">
+            <h3 class="item-name font-semibold" style="font-size: ${config.font_size * 1.125}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">${item.nama_peralatan}</h3>
+            <div class="mt-2 space-y-1">
+              <p class="item-detail" style="font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">
+                <span class="font-medium">Jumlah:</span> ${item.jumlah} unit
+              </p>
+              <p class="item-detail" style="font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">
+                <span class="font-medium">Kondisi:</span> 
+                <span class="px-2 py-1 rounded text-white" style="background-color: ${kondisiColor}; font-size: ${config.font_size * 0.75}px;">${item.kondisi}</span>
+              </p>
+              <p class="item-detail" style="font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">
+                <span class="font-medium">Lokasi:</span> ${item.lokasi}
+              </p>
+            </div>
+          </div>
+          <button class="btn-secondary delete-btn ml-4 px-3 py-1 rounded hover:bg-red-50 transition-colors" data-id="${item.id}" style="color: ${config.secondary_action_color}; font-size: ${config.font_size * 0.875}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">
+            🗑️ Hapus
+          </button>
+        </div>
+      `;
+
+      const deleteBtn = element.querySelector('.delete-btn');
+      deleteBtn.addEventListener('click', () => showDeleteConfirmation(item));
+    }
+
+    function showDeleteConfirmation(item) {
+      const config = window.elementSdk?.config || defaultConfig;
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.innerHTML = `
+        <div class="modal-content">
+          <h3 class="font-semibold mb-4" style="font-size: ${config.font_size * 1.25}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">Konfirmasi Hapus</h3>
+          <p class="mb-6" style="font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif; color: ${config.text_color};">Apakah Anda yakin ingin menghapus "${item.nama_peralatan}"?</p>
+          <div class="flex gap-3 justify-end">
+            <button id="cancel-delete" class="btn-secondary px-4 py-2 rounded hover:bg-gray-100 transition-colors" style="color: ${config.secondary_action_color}; font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">
+              Batal
+            </button>
+            <button id="confirm-delete" class="btn-primary px-4 py-2 text-white rounded transition-all hover:opacity-90" style="background-color: #ef4444; font-size: ${config.font_size}px; font-family: ${config.font_family}, system-ui, -apple-system, sans-serif;">
+              Hapus
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(backdrop);
+
+      document.getElementById('cancel-delete').addEventListener('click', () => {
+        backdrop.remove();
+      });
+
+      document.getElementById('confirm-delete').addEventListener('click', async () => {
+        const confirmBtn = document.getElementById('confirm-delete');
+        confirmBtn.textContent = 'Menghapus...';
+        confirmBtn.disabled = true;
+
+        const result = await window.dataSdk.delete(item);
+        
+        if (result.isOk) {
+          showToast("Peralatan berhasil dihapus!", "success");
+        } else {
+          showToast("Gagal menghapus peralatan. Silakan coba lagi.", "error");
+        }
+
+        backdrop.remove();
+      });
+
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) {
+          backdrop.remove();
+        }
+      });
+    }
+
+    function showToast(message, type) {
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = message;
+      toast.style.backgroundColor = type === 'success' ? '#10b981' : '#ef4444';
+      
+      document.body.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.remove();
+      }, 3000);
+    }
+
+    initializeApp();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'99c93a917414d8ca',t:'MTc2MjgxNjI4NC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
